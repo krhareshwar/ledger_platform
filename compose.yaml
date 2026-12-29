@@ -1,0 +1,22 @@
+# Run the production image locally against an existing database (for example Neon).
+# Reads .env.docker. It never creates a database.
+services:
+  app:
+    build: .
+    image: ledger-platform:local
+    env_file: .env.docker
+    environment:
+      PORT: 8000
+    ports: ["127.0.0.1:${HOST_PORT:-8000}:8000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 35s
+
+  # Runs only when asked: docker compose run --rm migrate
+  migrate:
+    image: ledger-platform:local
+    env_file: .env.docker
+    command: ["alembic", "upgrade", "head"]
+    profiles: [tools]

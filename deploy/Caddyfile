@@ -1,0 +1,10 @@
+# Caddy obtains and renews the HTTPS certificate for DOMAIN automatically.
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 16KB
+	}
+	# Metrics are for the server itself, not the internet.
+	respond /metrics 404
+	reverse_proxy api:8000
+}

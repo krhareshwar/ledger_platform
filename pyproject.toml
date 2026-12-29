@@ -1,0 +1,47 @@
+[project]
+name = "ledger-platform"
+version = "0.1.0"
+description = "Ledger and idempotent payment API"
+readme = "README.md"
+authors = [
+    { name = "haresh", email = "krhareshwar@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "asyncpg>=0.32.0",
+    "email-validator>=2.4.0",
+    "fastapi>=0.168.4",
+    "httptools>=0.9.0",
+    "prometheus-client>=0.27.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "redis>=8.2.1",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "playwright>=1.63,<2",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A sequential command-line harness: blocking calls between phases are fine.
+"benchmarks/*" = ["ASYNC", "SIM115"]
+
+[tool.vercel]
+entrypoint = "app.main:app"

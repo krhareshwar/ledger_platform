@@ -1,0 +1,98 @@
+# OPTIONAL self-hosting on your own server, with its own PostgreSQL. Not used by Vercel.
+# docker compose -f compose.selfhosted.yaml up -d      (see docs/SELF_HOSTING.md)
+name: ledger  # keeps the same database volume whatever the folder is called
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}  # logs cannot fill the disk
+
+x-app: &app
+  image: ledger-platform:${APP_VERSION:-latest}
+  environment:
+    DATABASE_URL: postgresql+asyncpg://ledger:${POSTGRES_PASSWORD:?set it in .env}@db:5432/ledger
+    JWT_SECRET: ${JWT_SECRET:?set it in .env}
+    METRICS_TOKEN: ${METRICS_TOKEN:?set it in .env}
+    APP_ENV: production
+    ALLOWED_HOSTS: '["${DOMAIN:-localhost}","localhost","127.0.0.1"]'
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    REDIS_URL: ${REDIS_URL:-}
+    DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+    DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
+    PASSWORD_HASH_CONCURRENCY: ${PASSWORD_HASH_CONCURRENCY:-2}
+    ARGON2_MEMORY_KIB: ${ARGON2_MEMORY_KIB:-65536}
+    ARGON2_TIME_COST: ${ARGON2_TIME_COST:-3}
+    ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-4}
+    DB_PING_IDLE_SECONDS: ${DB_PING_IDLE_SECONDS:-30}
+    ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
+    REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-14}
+    IDEMPOTENCY_KEY_HOURS: ${IDEMPOTENCY_KEY_HOURS:-24}
+    AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10}
+    PAYMENT_RATE_LIMIT: ${PAYMENT_RATE_LIMIT:-60}
+    # Only Caddy and this server's loopback can reach the API, so trust its headers.
+    FORWARDED_ALLOW_IPS: "*"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  logging: *logging
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ledger
+    command: >-
+      postgres -c shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      -c max_connections=${PG_MAX_CONNECTIONS:-30}
+    # No ports: the database is reachable only inside the Compose network.
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ledger -d ledger"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *app
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    mem_limit: ${API_MEMORY_LIMIT:-512m}
+    stop_grace_period: 35s
+    restart: unless-stopped
+
+  # Only for WEB_CONCURRENCY above 1. Also set REDIS_URL=redis://redis:6379/0
+  redis:
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    profiles: [redis]
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-ttl"]
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    profiles: [https]  # started with: docker compose --profile https up -d
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
