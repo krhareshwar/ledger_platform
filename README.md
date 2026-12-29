@@ -10,6 +10,14 @@ idempotent payments, a double-entry ledger and audit records.
 - [Measurements and test results](docs/RESULTS.md)
 - [API examples](docs/API.md)
 
+## screenshot of application overview
+
+docs/
+└── images/
+    ├── dashboard.png
+    ├── payment-history.png
+    └── admin-dashboard.png
+
 ## Layout
 
 ```text
