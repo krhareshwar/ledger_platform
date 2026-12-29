@@ -1,6 +1,7 @@
 # Every env file holds secrets; only the example is committed.
 .env*
 !.env.example
+.env.production
 .venv/
 __pycache__/
 .pytest_cache/
