@@ -12,11 +12,13 @@ idempotent payments, a double-entry ledger and audit records.
 
 ## screenshot of application overview
 
+```text
 docs/
 └── images/
     ├── dashboard.png
     ├── payment-history.png
     └── admin-dashboard.png
+```
 
 ## Layout
 
